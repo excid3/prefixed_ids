@@ -5,5 +5,11 @@ module PrefixedIds
         include PrefixedIds::Rails
       end
     end
+
+    initializer "prefixed_ids.global_id" do
+      if defined?(GlobalID::Locator::BaseLocator)
+        GlobalID::Locator::BaseLocator.prepend PrefixedIds::GlobalIDLocator
+      end
+    end
   end
 end
