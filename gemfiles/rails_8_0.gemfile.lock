@@ -1,7 +1,7 @@
 PATH
   remote: ..
   specs:
-    prefixed_ids (1.9.2)
+    prefixed_ids (1.9.3)
       hashids (>= 1.0.0, < 2.0.0)
       rails (>= 6.0.0)
 
@@ -243,6 +243,8 @@ GEM
       rubocop-ast (>= 1.47.1, < 2.0)
     ruby-progressbar (1.13.0)
     securerandom (0.4.1)
+    sqlite3 (2.12.0)
+      mini_portile2 (~> 2.8.0)
     sqlite3 (2.12.0-aarch64-linux-gnu)
     sqlite3 (2.12.0-aarch64-linux-musl)
     sqlite3 (2.12.0-arm-linux-gnu)
@@ -307,4 +309,4 @@ DEPENDENCIES
   standard
 
 BUNDLED WITH
-  4.0.6
+  4.1.4
