@@ -200,6 +200,36 @@ module PrefixedIds
     end
   end
 
+  # GlobalID finds records by regular IDs, which our `find` rejects with `fallback: false`, so use Rails' `find` for those models
+  module GlobalIDLocator
+    def locate(gid, *options)
+      model_class = gid.model_class
+      # GlobalID handles IDs that don't match the primary key
+      return super unless rejects_regular_ids?(model_class) && Array(gid.model_id).size == Array(model_class.primary_key).size
+
+      find_by_regular_ids(model_class, gid.model_id, options.first || {})
+    end
+
+    private
+
+    def find_records(model_class, ids, options)
+      return super if options[:ignore_missing] || !rejects_regular_ids?(model_class)
+
+      find_by_regular_ids(model_class, ids, options)
+    end
+
+    # Models with their own `find` keep using it
+    def rejects_regular_ids?(model_class)
+      model_class.method(:find).owner == Finder::ClassMethods && !model_class._prefix_id_fallback
+    end
+
+    def find_by_regular_ids(model_class, ids, options)
+      records = model_class.all
+      records = records.includes(options[:includes]) if options[:includes]
+      ActiveRecord::FinderMethods.instance_method(:find).bind_call(records, ids)
+    end
+  end
+
   module ToParam
     extend ActiveSupport::Concern
 

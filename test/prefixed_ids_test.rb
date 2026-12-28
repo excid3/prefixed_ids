@@ -481,6 +481,15 @@ class PrefixedIdsTest < ActiveSupport::TestCase
     assert_equal user, GlobalID::Locator.locate_signed(user.to_signed_global_id)
   end
 
+  test "works with GlobalID when fallback is disabled" do
+    team = Team.find_by(id: ActiveRecord::FixtureSet.identify(:one))
+    team2 = Team.find_by(id: ActiveRecord::FixtureSet.identify(:two))
+    assert_equal team, GlobalID::Locator.locate(team.to_global_id)
+    assert_equal team, GlobalID::Locator.locate_signed(team.to_signed_global_id)
+    assert_equal [team, team2], GlobalID::Locator.locate_many([team.to_global_id, team2.to_global_id])
+    assert_equal [team], GlobalID::Locator.locate_many([team.to_global_id], ignore_missing: true)
+  end
+
   private
 
   def user_hash
