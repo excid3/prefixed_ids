@@ -47,6 +47,20 @@ module PrefixedIds
     PrefixedIds.models[prefix] = model
   end
 
+  # Rails can call `find` again on a relation with IDs we already decoded, and GlobalID calls it with regular IDs.
+  # Only the same IDs for the same model are let through, so other lookups in callbacks still reject regular IDs
+  def self.with_decoded_ids(model, ids)
+    previous = Thread.current[:prefixed_ids_decoded]
+    Thread.current[:prefixed_ids_decoded] = [model, ids]
+    yield
+  ensure
+    Thread.current[:prefixed_ids_decoded] = previous
+  end
+
+  def self.decoded_ids?(model, ids)
+    Thread.current[:prefixed_ids_decoded] == [model, ids]
+  end
+
   # Adds `has_prefix_id` method
   module Rails
     extend ActiveSupport::Concern
@@ -148,8 +162,10 @@ module PrefixedIds
 
     class_methods do
       def find(*ids)
+        model = is_a?(Class) ? self : klass
+
         # Skip if model doesn't use prefixed ids
-        return super if _prefix_id.blank?
+        return super if _prefix_id.blank? || PrefixedIds.decoded_ids?(model, ids)
 
         prefix_ids = ids.flatten.map do |id|
           prefix_id = _prefix_id.decode(id, fallback: _prefix_id_fallback)
@@ -159,7 +175,7 @@ module PrefixedIds
         end
         prefix_ids = [prefix_ids] if ids.first.is_a?(Array)
 
-        super(*prefix_ids)
+        PrefixedIds.with_decoded_ids(model, prefix_ids) { super(*prefix_ids) }
       end
 
       def relation
@@ -200,36 +216,24 @@ module PrefixedIds
     end
   end
 
-  # GlobalID finds records by regular IDs, which our `find` rejects with `fallback: false`, so use Rails' `find` for those models
+  # GlobalID finds records by regular IDs, which `find` rejects with `fallback: false`
   module GlobalIDLocator
-    def locate(gid, *options)
-      model_class = gid.model_class
-      # GlobalID handles IDs that don't match the primary key
-      return super unless rejects_regular_ids?(model_class) && Array(gid.model_id).size == Array(model_class.primary_key).size
+    def locate(gid, *)
+      return super unless rejects_regular_ids?(gid.model_class)
 
-      find_by_regular_ids(model_class, gid.model_id, options.first || {})
+      PrefixedIds.with_decoded_ids(gid.model_class, [gid.model_id]) { super }
     end
 
     private
 
     def find_records(model_class, ids, options)
-      return super if options[:ignore_missing] || !rejects_regular_ids?(model_class)
+      return super unless rejects_regular_ids?(model_class)
 
-      find_by_regular_ids(model_class, ids, options)
+      PrefixedIds.with_decoded_ids(model_class, [ids]) { super }
     end
 
-    # Models with their own `find`, or one from ApplicationRecord, keep using it
     def rejects_regular_ids?(model_class)
-      return false unless model_class < Finder && !model_class._prefix_id_fallback
-
-      find = model_class.method(:find)
-      find.owner == Finder::ClassMethods && find.super_method.owner == ActiveRecord::Core::ClassMethods
-    end
-
-    def find_by_regular_ids(model_class, ids, options)
-      records = model_class.all
-      records = records.includes(options[:includes]) if options[:includes]
-      ActiveRecord::FinderMethods.instance_method(:find).bind_call(records, ids)
+      model_class < Finder && !model_class._prefix_id_fallback
     end
   end
 

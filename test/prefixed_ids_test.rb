@@ -199,6 +199,14 @@ class PrefixedIdsTest < ActiveSupport::TestCase
     assert_equal team, Team.find(team.prefix_id)
   end
 
+  test "disabled fallback allows finding several records and finding inside a scope" do
+    team, team2 = Team.order(:id).to_a
+    assert_equal [team, team2], Team.find(team.prefix_id, team2.prefix_id).sort_by(&:id)
+    assert_equal [team], Team.find([team.prefix_id])
+    assert_equal team, Team.unscoped { Team.find(team.prefix_id) }
+    assert_raises(PrefixedIds::Error) { Team.find(team.prefix_id, team2.id) }
+  end
+
   test "disabled fallback raises an error if not prefix_id" do
     assert_raises PrefixedIds::Error do
       Team.find(ActiveRecord::FixtureSet.identify(:one))
