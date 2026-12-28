@@ -2,6 +2,8 @@
 
 * Fix background jobs raising `ActiveJob::DeserializationError` when given a record from a model with `fallback: false`. GlobalID finds records by their regular IDs, which `find` rejects for these models.
 
+* Fix `find` rejecting valid prefix IDs with `fallback: false` when finding several records, through a `has_many`, or inside `unscoped`.
+
 ### 1.9.2
 
 * Fix `belongs_to` raising `TypeError` on Rails main.
