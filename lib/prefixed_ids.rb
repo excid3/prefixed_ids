@@ -218,9 +218,12 @@ module PrefixedIds
       find_by_regular_ids(model_class, ids, options)
     end
 
-    # Models with their own `find` keep using it
+    # Models with their own `find`, or one from ApplicationRecord, keep using it
     def rejects_regular_ids?(model_class)
-      model_class < Finder && model_class.method(:find).owner == Finder::ClassMethods && !model_class._prefix_id_fallback
+      return false unless model_class < Finder && !model_class._prefix_id_fallback
+
+      find = model_class.method(:find)
+      find.owner == Finder::ClassMethods && find.super_method.owner == ActiveRecord::Core::ClassMethods
     end
 
     def find_by_regular_ids(model_class, ids, options)
